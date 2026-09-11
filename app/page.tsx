@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   BookOpen, CalendarDays, Check, ChevronRight, Clock3, Database,
-  Download, FileText, GraduationCap, HardDrive, Plus, Search,
+  Download, FileText, GraduationCap, HardDrive, HelpCircle, Plus, Search,
   Trash2, Upload, UserPlus, Users, Wifi, WifiOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,7 @@ type LessonRecord = {
   topic: string; content: string; understanding: number; homework: string; nextGoal: string;
 };
 
-type View = 'home' | 'records' | 'backup';
+type View = 'home' | 'records' | 'backup' | 'help';
 
 const COLORS = ['#d46a49', '#547b6a', '#7a6d9f', '#b58a42', '#477a8c', '#a75e70'];
 
@@ -208,13 +208,14 @@ export default function Home() {
           <button className={`nav-item ${view === 'home' ? 'active' : ''}`} onClick={() => setView('home')} aria-label="ホーム"><BookOpen size={20} /><span>ホーム</span></button>
           <button className={`nav-item ${view === 'records' ? 'active' : ''}`} onClick={() => setView('records')} aria-label="指導記録"><FileText size={20} /><span>指導記録</span></button>
           <button className={`nav-item ${view === 'backup' ? 'active' : ''}`} onClick={() => setView('backup')} aria-label="バックアップ"><Database size={20} /><span>データ</span></button>
+          <button className={`nav-item ${view === 'help' ? 'active' : ''}`} onClick={() => setView('help')} aria-label="使い方"><HelpCircle size={20} /><span>使い方</span></button>
         </nav>
         <div className={`connection ${online ? '' : 'offline'}`} title={online ? 'オンライン' : 'オフライン'}>{online ? <Wifi size={17} /> : <WifiOff size={17} />}<span>{online ? '接続中' : 'オフライン'}</span></div>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
-          <div><p className="eyebrow">MANABI NOTE</p><h1>{view === 'home' ? greeting : view === 'records' ? '指導記録' : 'データ管理'}</h1></div>
+          <div><p className="eyebrow">MANABI NOTE</p><h1>{view === 'home' ? greeting : view === 'records' ? '指導記録' : view === 'backup' ? 'データ管理' : '使い方'}</h1></div>
           <div className="header-actions">
             <button className="secondary-button" onClick={() => setStudentDialog(true)}><UserPlus size={17} /><span>生徒を追加</span></button>
             <button className="primary-button" onClick={() => openRecord()}><Plus size={18} /><span>指導記録を追加</span></button>
@@ -279,6 +280,25 @@ export default function Home() {
         {view === 'backup' && <section className="backup-grid">
           <article className="panel backup-intro"><div className="backup-icon"><Database size={26} /></div><p className="eyebrow">LOCAL FIRST</p><h2>記録は、あなたの端末内に</h2><p>生徒情報と指導記録は外部サーバーに送信されず、このブラウザ内に保存されます。ブラウザのデータを消去すると記録も消えるため、定期的にバックアップしてください。</p><div className="storage-stats"><span><strong>{students.length}</strong>生徒</span><span><strong>{records.length}</strong>記録</span></div></article>
           <article className="panel backup-actions"><div><Download size={22} /><h3>バックアップを保存</h3><p>全データを1つのJSONファイルとして保存します。</p><button className="primary-button" onClick={exportData}><Download size={16} />ファイルに書き出す</button></div><div className="backup-divider" /><div><Upload size={22} /><h3>バックアップから復元</h3><p>書き出したファイルを読み込み、現在のデータを復元します。</p><input ref={importRef} className="sr-only" type="file" accept="application/json,.json" onChange={(event) => void importData(event.target.files?.[0])} /><button className="secondary-button" onClick={() => importRef.current?.click()}><Upload size={16} />ファイルを選ぶ</button></div></article>
+        </section>}
+
+        {view === 'help' && <section className="help-page">
+          <article className="panel help-intro">
+            <p className="eyebrow">QUICK START</p>
+            <h2>基本の使い方</h2>
+            <p>生徒を登録し、授業が終わったら指導記録を追加します。すべてのデータはこの端末内に保存されます。</p>
+          </article>
+          <div className="help-steps">
+            <article className="help-card"><span className="step-number">1</span><UserPlus size={22} /><h3>生徒を登録</h3><p>画面右上の「生徒を追加」を押し、名前、学年、科目を入力します。次回授業や目標もメモできます。</p></article>
+            <article className="help-card"><span className="step-number">2</span><FileText size={22} /><h3>指導記録を追加</h3><p>「指導記録を追加」から生徒を選び、授業日、科目、単元、理解度、宿題、次回の目標を記録します。</p></article>
+            <article className="help-card"><span className="step-number">3</span><Search size={22} /><h3>履歴を確認・検索</h3><p>ホームで生徒を選ぶと、その生徒の最近の記録が表示されます。「指導記録」ページで名前や単元による検索もできます。</p></article>
+            <article className="help-card"><span className="step-number">4</span><Database size={22} /><h3>バックアップ</h3><p>「データ」ページでJSONファイルを書き出します。端末の変更時は、そのファイルを読み込むと復元できます。</p></article>
+          </div>
+          <article className="panel offline-guide">
+            <div className="offline-guide-icon"><WifiOff size={24} /></div>
+            <div><h3>オフラインで使う</h3><p>通信できる状態で一度このアプリを開いてください。その後は通信がなくても開けます。ブラウザのメニューから「アプリをインストール」または「ホーム画面に追加」を選ぶと、通常のアプリのように起動できます。</p></div>
+          </article>
+          <article className="data-note"><strong>大切なデータについて</strong><p>ブラウザの閲覧データを消去すると、指導記録も削除されます。定期的にバックアップを書き出してください。</p></article>
         </section>}
       </section>
 

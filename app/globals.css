@@ -101,13 +101,16 @@ h2 { font-size: 22px; }
 .backup-actions h3 { margin: 12px 0 7px; }
 .backup-actions p { color: var(--muted); font-size: 13px; line-height: 1.7; }
 .backup-divider { border-top: 1px solid var(--line); }
-.form-dialog { width: min(620px, calc(100% - 28px)); max-width: 620px; padding: 24px; max-height: calc(100vh - 30px); overflow-y: auto; }
+[data-slot="dialog-overlay"] { background: rgba(36, 51, 44, .58) !important; backdrop-filter: blur(4px); }
+[data-slot="dialog-content"] { background: var(--surface) !important; opacity: 1 !important; box-shadow: 0 24px 70px rgba(20, 31, 26, .28); }
+.form-dialog { width: min(620px, calc(100% - 28px)); max-width: 620px; padding: 24px; max-height: calc(100vh - 30px); overflow-y: auto; background: var(--surface) !important; }
 .record-form-dialog { max-width: 760px; }
 .form-dialog form { margin-top: 4px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-grid .full { grid-column: 1 / -1; }
 .form-dialog [data-slot="field-label"] { font-size: 12px; font-weight: 700; }
-.form-dialog [data-slot="input"], .form-dialog [data-slot="native-select"] { height: 40px; background: white; }
+.form-dialog [data-slot="input"], .form-dialog [data-slot="native-select"] { height: 40px; background: #fff !important; opacity: 1; }
+.form-dialog [data-slot="textarea"] { background: #fff !important; opacity: 1; }
 .dialog-footer { margin: 22px -24px -24px; padding: 16px 24px; }
 .student-dialog { width: min(560px, calc(100% - 28px)); max-width: 560px; padding: 24px; }
 .student-detail-head { display: flex; align-items: center; gap: 14px; }
@@ -124,8 +127,25 @@ h2 { font-size: 22px; }
 .detail-records article::before { content: ""; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--clay); left: -24px; top: 3px; }
 .detail-records time, .detail-records p, .detail-records span { color: var(--muted); font-size: 10px; margin: 0; }
 .detail-records strong { font-size: 12px; }
+.help-page { display: grid; gap: 18px; }
+.help-intro { padding: 32px; }
+.help-intro h2 { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: 30px; }
+.help-intro > p:last-child { max-width: 760px; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.help-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.help-card { position: relative; min-height: 210px; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.help-card > svg { color: var(--clay); }
+.help-card h3 { margin: 16px 0 8px; font-size: 17px; }
+.help-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.85; }
+.step-number { position: absolute; top: 20px; right: 22px; color: #d8d5cc; font-family: Georgia, serif; font-size: 30px; }
+.offline-guide { display: grid; grid-template-columns: 54px 1fr; gap: 18px; align-items: start; }
+.offline-guide-icon { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 15px; color: white; background: var(--green); }
+.offline-guide h3 { margin: 2px 0 7px; }
+.offline-guide p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.85; }
+.data-note { padding: 18px 20px; border: 1px solid #dfcdbd; border-radius: 13px; background: #f8eee5; }
+.data-note strong { font-size: 12px; color: #80513f; }
+.data-note p { margin: 5px 0 0; color: #805f51; font-size: 11px; line-height: 1.7; }
 .toast { position: fixed; z-index: 100; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 12px 17px; background: var(--ink); color: white; box-shadow: 0 12px 30px rgba(20,30,25,.24); font-size: 12px; animation: toast-in .2s ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 @media (max-width: 960px) { .summary-grid { grid-template-columns: 1fr 1fr; } .hero-card { grid-column: 1 / -1; } .content-grid, .backup-grid { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .header-actions .secondary-button { display: none; } .record-grid { grid-template-columns: 1fr; } }
-@media (max-width: 620px) { .app-shell { display: block; } .sidebar { height: 64px; width: 100%; flex-direction: row; padding: 0 15px; position: fixed; top: auto; bottom: 0; } .brand-mark { margin: 0 auto 0 0; width: 38px; height: 38px; } .sidebar nav { display: flex; } .connection { margin: 0 0 0 auto; } .workspace { padding: 25px 16px 86px; } .topbar { align-items: start; } .header-actions .primary-button { width: 44px; height: 44px; padding: 0; justify-content: center; } .header-actions .primary-button span { display: none; } .privacy-strip { align-items: flex-start; } .summary-grid { grid-template-columns: 1fr 1fr; } .metric-card { padding: 18px; min-height: 135px; } .panel { padding: 20px; } .student-row { grid-template-columns: 39px 1fr 16px; } .next-date { display: none; } .form-grid { grid-template-columns: 1fr; } .form-grid .full { grid-column: auto; } .dialog-footer { margin: 20px -24px -24px; } .student-dialog { max-height: calc(100vh - 24px); overflow-y: auto; } .toast { bottom: 78px; width: max-content; max-width: calc(100% - 30px); } }
+@media (max-width: 700px) { .header-actions .secondary-button { display: none; } .record-grid, .help-steps { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .app-shell { display: block; } .sidebar { height: 64px; width: 100%; flex-direction: row; padding: 0 12px; position: fixed; top: auto; bottom: 0; } .brand-mark { margin: 0 auto 0 0; width: 36px; height: 36px; } .sidebar nav { display: flex; gap: 6px; } .nav-item { width: 38px; height: 38px; } .connection { margin: 0 0 0 auto; } .workspace { padding: 25px 16px 86px; } .topbar { align-items: start; } .header-actions .primary-button { width: 44px; height: 44px; padding: 0; justify-content: center; } .header-actions .primary-button span { display: none; } .privacy-strip { align-items: flex-start; } .summary-grid { grid-template-columns: 1fr 1fr; } .metric-card { padding: 18px; min-height: 135px; } .panel { padding: 20px; } .student-row { grid-template-columns: 39px 1fr 16px; } .next-date { display: none; } .form-grid { grid-template-columns: 1fr; } .form-grid .full { grid-column: auto; } .dialog-footer { margin: 20px -24px -24px; } .student-dialog { max-height: calc(100vh - 24px); overflow-y: auto; } .help-card { min-height: 0; } .offline-guide { grid-template-columns: 1fr; } .toast { bottom: 78px; width: max-content; max-width: calc(100% - 30px); } }
