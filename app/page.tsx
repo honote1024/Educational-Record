@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   BookOpen, CalendarDays, Check, ChevronRight, Clock3, Database,
   Download, FileText, GraduationCap, HardDrive, Plus, Search,
@@ -132,8 +132,8 @@ export default function Home() {
     return () => lifecycle.abort();
   }, [students.length, records.length]);
 
-  const today = new Date();
-  const todayKey = today.toISOString().slice(0, 10);
+  const today = ready ? new Date() : new Date('2026-09-11T12:00:00Z');
+  const todayKey = ready ? new Intl.DateTimeFormat('sv-SE').format(today) : '2026-09-11';
   const monthKey = todayKey.slice(0, 7);
   const todayLessons = students.filter((student) => student.nextLesson.startsWith(todayKey));
   const monthMinutes = records.filter((record) => record.date.startsWith(monthKey)).reduce((sum, record) => sum + record.duration, 0);
@@ -144,12 +144,13 @@ export default function Home() {
     return `${record.topic} ${record.subject} ${student?.name ?? ''}`.toLowerCase().includes(recordSearch.toLowerCase());
   });
 
-  const greeting = useMemo(() => {
+  const greeting = (() => {
+    if (!ready) return '指導記録を確認しましょう';
     const hour = new Date().getHours();
     if (hour < 11) return 'おはようございます';
     if (hour < 18) return 'おつかれさまです';
     return '今日もおつかれさまです';
-  }, []);
+  })();
 
   function addStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
