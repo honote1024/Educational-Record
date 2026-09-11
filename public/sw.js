@@ -1,4 +1,4 @@
-const CACHE = 'manabi-note-v2';
+const CACHE = 'manabi-note-v3';
 const CORE = ['/', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

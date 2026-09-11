@@ -4,9 +4,13 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   BookOpen, CalendarDays, Check, ChevronRight, Clock3, Database,
   Download, FileText, GraduationCap, HardDrive, HelpCircle, Plus, Search,
-  Trash2, Upload, UserPlus, Users, Wifi, WifiOff,
+  Pencil, Trash2, Upload, UserPlus, Users, Wifi, WifiOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -22,7 +26,7 @@ type Student = {
 
 type LessonRecord = {
   id: string; studentId: string; date: string; duration: number; subject: string;
-  topic: string; content: string; understanding: number; homework: string; nextGoal: string;
+  topic: string; content: string; understanding: number; homework: string | string[]; nextGoal: string;
 };
 
 type View = 'home' | 'records' | 'backup' | 'help';
@@ -44,7 +48,9 @@ const sampleRecords: LessonRecord[] = [
 const formatDate = (value: string) => {
   if (!value) return '未定';
   const date = new Date(value);
-  return new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short' }).format(date);
+  const options: Intl.DateTimeFormatOptions = { month: 'numeric', day: 'numeric', weekday: 'short' };
+  if (value.includes('T')) { options.hour = '2-digit'; options.minute = '2-digit'; }
+  return new Intl.DateTimeFormat('ja-JP', options).format(date);
 };
 
 const formatDateTime = (value: string) => {
@@ -55,6 +61,11 @@ const formatDateTime = (value: string) => {
 
 const makeId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+const getHomeworkItems = (homework: LessonRecord['homework']) => {
+  if (Array.isArray(homework)) return homework.filter((item) => item.trim());
+  return homework?.trim() ? [homework.trim()] : [];
+};
+
 export default function Home() {
   const [students, setStudents] = useState<Student[]>(sampleStudents);
   const [records, setRecords] = useState<LessonRecord[]>(sampleRecords);
@@ -64,6 +75,8 @@ export default function Home() {
   const [studentDialog, setStudentDialog] = useState(false);
   const [recordDialog, setRecordDialog] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
+  const [editingRecord, setEditingRecord] = useState<LessonRecord | null>(null);
   const [recordStudentId, setRecordStudentId] = useState('');
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
@@ -119,7 +132,7 @@ export default function Home() {
       execute(input: unknown) {
         const value = input as Partial<LessonRecord>;
         if (!value.studentId || !value.date || !value.subject || !value.topic || !Number.isFinite(value.duration)) throw new Error('必須項目が不足しています');
-        const item: LessonRecord = { id: makeId('r'), studentId: value.studentId, date: value.date, duration: Number(value.duration), subject: value.subject, topic: value.topic, content: value.content ?? '', understanding: value.understanding ?? 3, homework: '', nextGoal: '' };
+        const item: LessonRecord = { id: makeId('r'), studentId: value.studentId, date: value.date, duration: Number(value.duration), subject: value.subject, topic: value.topic, content: value.content ?? '', understanding: value.understanding ?? 3, homework: [], nextGoal: '' };
         setRecords((current) => [item, ...current]); setNotice('指導記録を保存しました');
         return { id: item.id, status: 'created' };
       },
@@ -156,20 +169,33 @@ export default function Home() {
     setStudents((current) => [...current, student]); setStudentDialog(false); setNotice(`${student.name}さんを登録しました`);
   }
 
-  function addRecord(event: FormEvent<HTMLFormElement>) {
+  function saveRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const item: LessonRecord = {
-      id: makeId('r'), studentId: String(form.get('studentId')), date: String(form.get('date')),
+      id: editingRecord?.id ?? makeId('r'), studentId: String(form.get('studentId')), date: String(form.get('date')),
       duration: Number(form.get('duration')), subject: String(form.get('subject')).trim(), topic: String(form.get('topic')).trim(),
       content: String(form.get('content')).trim(), understanding: Number(form.get('understanding')),
-      homework: String(form.get('homework')).trim(), nextGoal: String(form.get('nextGoal')).trim(),
+      homework: form.getAll('homework').map((value) => String(value).trim()).filter(Boolean), nextGoal: String(form.get('nextGoal')).trim(),
     };
     if (!item.studentId || !item.date || !item.subject || !item.topic) return;
-    setRecords((current) => [item, ...current]); setRecordDialog(false); setRecordStudentId(''); setNotice('指導記録を保存しました');
+    setRecords((current) => editingRecord ? current.map((record) => record.id === item.id ? item : record) : [item, ...current]);
+    setRecordDialog(false); setRecordStudentId(''); setEditingRecord(null);
+    setNotice(editingRecord ? '指導記録を更新しました' : '指導記録を保存しました');
   }
 
-  function openRecord(studentId = '') { setRecordStudentId(studentId); setRecordDialog(true); }
+  function openRecord(studentId = '', record: LessonRecord | null = null) {
+    setRecordStudentId(studentId); setEditingRecord(record); setRecordDialog(true);
+  }
+
+  function deleteStudent() {
+    if (!studentToDelete) return;
+    const studentName = studentToDelete.name;
+    setStudents((current) => current.filter((student) => student.id !== studentToDelete.id));
+    setRecords((current) => current.filter((record) => record.studentId !== studentToDelete.id));
+    setStudentToDelete(null);
+    setNotice(`${studentName}さんと関連する指導記録を削除しました`);
+  }
 
   function exportData() {
     const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), students, records }, null, 2)], { type: 'application/json' });
@@ -260,8 +286,15 @@ export default function Home() {
                 <div className="record-card-top"><span className="subject-chip">{record.subject}</span><time>{formatDate(record.date)} ・ {record.duration}分</time></div>
                 <h3>{record.topic}</h3><p className="record-student">{student?.name ?? '削除された生徒'}</p>
                 {record.content && <p className="record-content">{record.content}</p>}
-                <div className="record-details"><span>理解度 <b>{'●'.repeat(record.understanding)}{'○'.repeat(5 - record.understanding)}</b></span>{record.homework && <span>宿題：{record.homework}</span>}{record.nextGoal && <span>次回：{record.nextGoal}</span>}</div>
-                <button className="delete-button" onClick={() => deleteRecord(record.id)} aria-label={`${record.topic}を削除`}><Trash2 size={14} />削除</button>
+                <div className="record-details">
+                  <span>理解度 <b>{'●'.repeat(record.understanding)}{'○'.repeat(5 - record.understanding)}</b></span>
+                  {getHomeworkItems(record.homework).length > 0 && <span>宿題：{getHomeworkItems(record.homework).join(' ／ ')}</span>}
+                  {record.nextGoal && <span>次回：{record.nextGoal}</span>}
+                </div>
+                <div className="record-actions">
+                  <button className="edit-button" onClick={() => openRecord(record.studentId, record)} aria-label={`${record.topic}を編集`}><Pencil size={14} />編集</button>
+                  <button className="delete-button" onClick={() => deleteRecord(record.id)} aria-label={`${record.topic}を削除`}><Trash2 size={14} />削除</button>
+                </div>
               </article>;
             })}
             {!filteredRecords.length && <div className="empty-state wide"><FileText size={28} /><p>指導記録がまだありません</p><button className="primary-button compact" onClick={() => openRecord()}><Plus size={16} />最初の記録を作る</button></div>}
@@ -281,8 +314,8 @@ export default function Home() {
           </article>
           <div className="help-steps">
             <article className="help-card"><span className="step-number">1</span><UserPlus size={22} /><h3>生徒を登録</h3><p>画面右上の「生徒を追加」を押し、名前、学年、科目を入力します。次回授業や目標もメモできます。</p></article>
-            <article className="help-card"><span className="step-number">2</span><FileText size={22} /><h3>指導記録を追加</h3><p>「指導記録を追加」から生徒を選び、授業日、科目、単元、理解度、宿題、次回の目標を記録します。</p></article>
-            <article className="help-card"><span className="step-number">3</span><Search size={22} /><h3>履歴を確認・検索</h3><p>ホームで生徒を選ぶと、その生徒の最近の記録が表示されます。「指導記録」ページで名前や単元による検索もできます。</p></article>
+            <article className="help-card"><span className="step-number">2</span><FileText size={22} /><h3>指導記録を追加</h3><p>生徒と授業日時を選び、科目、単元、理解度を記録します。宿題欄は必要な数だけ追加できます。</p></article>
+            <article className="help-card"><span className="step-number">3</span><Search size={22} /><h3>履歴を確認・編集</h3><p>「指導記録」ページで名前や単元を検索できます。各記録の「編集」から内容を変更できます。</p></article>
             <article className="help-card"><span className="step-number">4</span><Database size={22} /><h3>バックアップ</h3><p>「データ」ページでJSONファイルを書き出します。端末の変更時は、そのファイルを読み込むと復元できます。</p></article>
           </div>
           <article className="panel offline-guide">
@@ -294,8 +327,14 @@ export default function Home() {
       </section>
 
       <StudentForm open={studentDialog} onOpenChange={setStudentDialog} onSubmit={addStudent} />
-      <RecordForm open={recordDialog} onOpenChange={setRecordDialog} onSubmit={addRecord} students={students} selectedId={recordStudentId} />
-      <StudentDetail student={selectedStudent} records={records.filter((record) => record.studentId === selectedStudent?.id)} onClose={() => setSelectedStudent(null)} onAddRecord={(id) => { setSelectedStudent(null); openRecord(id); }} />
+      <RecordForm key={`${editingRecord?.id ?? 'new'}-${recordStudentId}`} open={recordDialog} onOpenChange={(open) => { setRecordDialog(open); if (!open) setEditingRecord(null); }} onSubmit={saveRecord} students={students} selectedId={recordStudentId} record={editingRecord} />
+      <StudentDetail student={selectedStudent} records={records.filter((record) => record.studentId === selectedStudent?.id)} onClose={() => setSelectedStudent(null)} onAddRecord={(id) => { setSelectedStudent(null); openRecord(id); }} onRequestDelete={(student) => { setSelectedStudent(null); setStudentToDelete(student); }} />
+      <AlertDialog open={Boolean(studentToDelete)} onOpenChange={(open) => { if (!open) setStudentToDelete(null); }}>
+        <AlertDialogContent className="delete-dialog">
+          <AlertDialogHeader><AlertDialogTitle>{studentToDelete?.name}さんを削除しますか？</AlertDialogTitle><AlertDialogDescription>この生徒に紐づく指導記録 {records.filter((record) => record.studentId === studentToDelete?.id).length}件も同時に削除されます。この操作は元に戻せません。</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>キャンセル</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={deleteStudent}>削除する</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {notice && <div className="toast" role="status"><Check size={17} />{notice}</div>}
     </main>
   );
@@ -309,11 +348,32 @@ function StudentForm({ open, onOpenChange, onSubmit }: { open: boolean; onOpenCh
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="form-dialog"><DialogHeader><DialogTitle>生徒を追加</DialogTitle><DialogDescription>指導に必要な基本情報を登録します。</DialogDescription></DialogHeader><form onSubmit={onSubmit}><FieldGroup className="form-grid"><Field><FieldLabel htmlFor="student-name">生徒名 *</FieldLabel><Input id="student-name" name="name" required autoFocus /></Field><Field><FieldLabel htmlFor="school-year">学年 *</FieldLabel><Input id="school-year" name="schoolYear" placeholder="例：高校2年" required /></Field><Field><FieldLabel htmlFor="subjects">科目 *</FieldLabel><Input id="subjects" name="subjects" placeholder="例：数学・物理" required /></Field><Field><FieldLabel htmlFor="next-lesson">次回授業</FieldLabel><Input id="next-lesson" name="nextLesson" type="datetime-local" /></Field><Field className="full"><FieldLabel htmlFor="student-note">メモ</FieldLabel><Textarea id="student-note" name="note" placeholder="目標、得意・苦手分野など" /></Field></FieldGroup><DialogFooter className="dialog-footer"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>キャンセル</Button><Button type="submit">生徒を登録</Button></DialogFooter></form></DialogContent></Dialog>;
 }
 
-function RecordForm({ open, onOpenChange, onSubmit, students, selectedId }: { open: boolean; onOpenChange: (value: boolean) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; students: Student[]; selectedId: string }) {
-  const today = new Date().toISOString().slice(0, 10);
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="form-dialog record-form-dialog"><DialogHeader><DialogTitle>指導記録を追加</DialogTitle><DialogDescription>授業の内容、理解度、次回への引き継ぎを記録します。</DialogDescription></DialogHeader>{students.length ? <form onSubmit={onSubmit}><FieldGroup className="form-grid"><Field><FieldLabel htmlFor="record-student">生徒 *</FieldLabel><NativeSelect className="w-full" id="record-student" name="studentId" defaultValue={selectedId} required><NativeSelectOption value="" disabled>選択してください</NativeSelectOption>{students.map((student) => <NativeSelectOption value={student.id} key={student.id}>{student.name}</NativeSelectOption>)}</NativeSelect></Field><Field><FieldLabel htmlFor="record-date">授業日 *</FieldLabel><Input id="record-date" name="date" type="date" defaultValue={today} required /></Field><Field><FieldLabel htmlFor="record-subject">科目 *</FieldLabel><Input id="record-subject" name="subject" required /></Field><Field><FieldLabel htmlFor="duration">授業時間（分）*</FieldLabel><Input id="duration" name="duration" type="number" min="10" step="5" defaultValue="60" required /></Field><Field className="full"><FieldLabel htmlFor="topic">単元・テーマ *</FieldLabel><Input id="topic" name="topic" placeholder="例：二次関数の最大・最小" required /></Field><Field className="full"><FieldLabel htmlFor="content">指導内容・生徒の様子</FieldLabel><Textarea id="content" name="content" className="min-h-24" placeholder="扱った内容、できたこと、つまずきなど" /></Field><Field><FieldLabel htmlFor="understanding">理解度</FieldLabel><NativeSelect className="w-full" id="understanding" name="understanding" defaultValue="3">{[1,2,3,4,5].map((number) => <NativeSelectOption value={number} key={number}>{'★'.repeat(number)}{'☆'.repeat(5-number)}</NativeSelectOption>)}</NativeSelect></Field><Field><FieldLabel htmlFor="homework">宿題</FieldLabel><Input id="homework" name="homework" /></Field><Field className="full"><FieldLabel htmlFor="next-goal">次回の目標・引き継ぎ</FieldLabel><Input id="next-goal" name="nextGoal" /></Field></FieldGroup><DialogFooter className="dialog-footer"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>キャンセル</Button><Button type="submit">記録を保存</Button></DialogFooter></form> : <div className="empty-state wide"><Users size={28} /><p>先に生徒を登録してください。</p></div>}</DialogContent></Dialog>;
+function RecordForm({ open, onOpenChange, onSubmit, students, selectedId, record }: { open: boolean; onOpenChange: (value: boolean) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; students: Student[]; selectedId: string; record: LessonRecord | null }) {
+  const now = new Date();
+  const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  const recordDate = record?.date ? (record.date.includes('T') ? record.date.slice(0, 16) : `${record.date}T18:00`) : localNow;
+  const initialHomework = record ? getHomeworkItems(record.homework) : [];
+  const [homeworkRows, setHomeworkRows] = useState<string[]>(initialHomework.length ? initialHomework : ['']);
+
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="form-dialog record-form-dialog">
+    <DialogHeader><DialogTitle>{record ? '指導記録を編集' : '指導記録を追加'}</DialogTitle><DialogDescription>授業の内容、理解度、次回への引き継ぎを記録します。</DialogDescription></DialogHeader>
+    {students.length ? <form onSubmit={onSubmit}><FieldGroup className="form-grid">
+      <Field><FieldLabel htmlFor="record-student">生徒 *</FieldLabel><NativeSelect className="w-full" id="record-student" name="studentId" defaultValue={record?.studentId ?? selectedId} required><NativeSelectOption value="" disabled>選択してください</NativeSelectOption>{students.map((student) => <NativeSelectOption value={student.id} key={student.id}>{student.name}</NativeSelectOption>)}</NativeSelect></Field>
+      <Field><FieldLabel htmlFor="record-date">授業日時 *</FieldLabel><Input id="record-date" name="date" type="datetime-local" defaultValue={recordDate} required /></Field>
+      <Field><FieldLabel htmlFor="record-subject">科目 *</FieldLabel><Input id="record-subject" name="subject" defaultValue={record?.subject ?? ''} required /></Field>
+      <Field><FieldLabel htmlFor="duration">授業時間（分）*</FieldLabel><Input id="duration" name="duration" type="number" min="10" step="5" defaultValue={record?.duration ?? 60} required /></Field>
+      <Field className="full"><FieldLabel htmlFor="topic">単元・テーマ *</FieldLabel><Input id="topic" name="topic" defaultValue={record?.topic ?? ''} placeholder="例：二次関数の最大・最小" required /></Field>
+      <Field className="full"><FieldLabel htmlFor="content">指導内容・生徒の様子</FieldLabel><Textarea id="content" name="content" defaultValue={record?.content ?? ''} className="min-h-24" placeholder="扱った内容、できたこと、つまずきなど" /></Field>
+      <Field><FieldLabel htmlFor="understanding">理解度</FieldLabel><NativeSelect className="w-full" id="understanding" name="understanding" defaultValue={String(record?.understanding ?? 3)}>{[1,2,3,4,5].map((number) => <NativeSelectOption value={number} key={number}>{'★'.repeat(number)}{'☆'.repeat(5-number)}</NativeSelectOption>)}</NativeSelect></Field>
+      <div className="full homework-fields">
+        <div className="homework-heading"><FieldLabel>宿題</FieldLabel><button type="button" className="add-homework-button" onClick={() => setHomeworkRows((current) => [...current, ''])}><Plus size={14} />宿題欄を追加</button></div>
+        {homeworkRows.map((homework, index) => <div className="homework-row" key={index}><Input name="homework" value={homework} onChange={(event) => setHomeworkRows((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} aria-label={`宿題 ${index + 1}`} placeholder={`宿題 ${index + 1}`} />{homeworkRows.length > 1 && <button type="button" className="remove-homework-button" onClick={() => setHomeworkRows((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`宿題 ${index + 1}を削除`}><Trash2 size={15} /></button>}</div>)}
+      </div>
+      <Field className="full"><FieldLabel htmlFor="next-goal">次回の目標・引き継ぎ</FieldLabel><Input id="next-goal" name="nextGoal" defaultValue={record?.nextGoal ?? ''} /></Field>
+    </FieldGroup><DialogFooter className="dialog-footer"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>キャンセル</Button><Button type="submit">{record ? '変更を保存' : '記録を保存'}</Button></DialogFooter></form> : <div className="empty-state wide"><Users size={28} /><p>先に生徒を登録してください。</p></div>}
+  </DialogContent></Dialog>;
 }
 
-function StudentDetail({ student, records, onClose, onAddRecord }: { student: Student | null; records: LessonRecord[]; onClose: () => void; onAddRecord: (id: string) => void }) {
-  return <Dialog open={Boolean(student)} onOpenChange={(open) => { if (!open) onClose(); }}><DialogContent className="student-dialog">{student && <><DialogHeader><div className="student-detail-head"><span className="avatar large" style={{ backgroundColor: student.color }}>{student.name.slice(0, 1)}</span><div><DialogTitle>{student.name}</DialogTitle><DialogDescription>{student.schoolYear} ・ {student.subjects}</DialogDescription></div></div></DialogHeader><div className="student-detail-meta"><div><small>次回授業</small><strong>{formatDateTime(student.nextLesson)}</strong></div><div><small>記録数</small><strong>{records.length}件</strong></div></div>{student.note && <div className="student-note"><small>メモ</small><p>{student.note}</p></div>}<div className="detail-records"><h3>最近の指導</h3>{[...records].sort((a,b) => b.date.localeCompare(a.date)).slice(0,3).map((record) => <RecordSummary key={record.id} record={record} student={student} />)}{!records.length && <p className="empty-copy">まだ記録がありません。</p>}</div><DialogFooter className="dialog-footer"><Button variant="outline" onClick={onClose}>閉じる</Button><Button onClick={() => onAddRecord(student.id)}><Plus />この生徒の記録を追加</Button></DialogFooter></>}</DialogContent></Dialog>;
+function StudentDetail({ student, records, onClose, onAddRecord, onRequestDelete }: { student: Student | null; records: LessonRecord[]; onClose: () => void; onAddRecord: (id: string) => void; onRequestDelete: (student: Student) => void }) {
+  return <Dialog open={Boolean(student)} onOpenChange={(open) => { if (!open) onClose(); }}><DialogContent className="student-dialog">{student && <><DialogHeader><div className="student-detail-head"><span className="avatar large" style={{ backgroundColor: student.color }}>{student.name.slice(0, 1)}</span><div><DialogTitle>{student.name}</DialogTitle><DialogDescription>{student.schoolYear} ・ {student.subjects}</DialogDescription></div></div></DialogHeader><div className="student-detail-meta"><div><small>次回授業</small><strong>{formatDateTime(student.nextLesson)}</strong></div><div><small>記録数</small><strong>{records.length}件</strong></div></div>{student.note && <div className="student-note"><small>メモ</small><p>{student.note}</p></div>}<div className="detail-records"><h3>最近の指導</h3>{[...records].sort((a,b) => b.date.localeCompare(a.date)).slice(0,3).map((record) => <RecordSummary key={record.id} record={record} student={student} />)}{!records.length && <p className="empty-copy">まだ記録がありません。</p>}</div><DialogFooter className="dialog-footer student-actions"><Button variant="destructive" onClick={() => onRequestDelete(student)}><Trash2 />生徒を削除</Button><span className="footer-spacer" /><Button variant="outline" onClick={onClose}>閉じる</Button><Button onClick={() => onAddRecord(student.id)}><Plus />この生徒の記録を追加</Button></DialogFooter></>}</DialogContent></Dialog>;
 }
