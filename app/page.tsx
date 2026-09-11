@@ -144,14 +144,6 @@ export default function Home() {
     return `${record.topic} ${record.subject} ${student?.name ?? ''}`.toLowerCase().includes(recordSearch.toLowerCase());
   });
 
-  const greeting = (() => {
-    if (!ready) return '指導記録を確認しましょう';
-    const hour = new Date().getHours();
-    if (hour < 11) return 'おはようございます';
-    if (hour < 18) return 'おつかれさまです';
-    return '今日もおつかれさまです';
-  })();
-
   function addStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -215,7 +207,7 @@ export default function Home() {
 
       <section className="workspace">
         <header className="topbar">
-          <div><p className="eyebrow">MANABI NOTE</p><h1>{view === 'home' ? greeting : view === 'records' ? '指導記録' : view === 'backup' ? 'データ管理' : '使い方'}</h1></div>
+          <div><p className="eyebrow">MANABI NOTE</p><h1>{view === 'home' ? '個別指導記録' : view === 'records' ? '指導記録' : view === 'backup' ? 'データ管理' : '使い方'}</h1></div>
           <div className="header-actions">
             <button className="secondary-button" onClick={() => setStudentDialog(true)}><UserPlus size={17} /><span>生徒を追加</span></button>
             <button className="primary-button" onClick={() => openRecord()}><Plus size={18} /><span>指導記録を追加</span></button>
@@ -223,7 +215,6 @@ export default function Home() {
         </header>
 
         {view === 'home' && <>
-          <div className="privacy-strip"><HardDrive size={16} /><span>データはこの端末だけに保存されます。インターネットがなくても利用できます。</span></div>
           <div className="summary-grid">
             <article className="hero-card">
               <div><p className="card-kicker">本日の授業</p><strong className="big-number">{todayLessons.length}</strong><span className="unit">件</span><p className="soft-text">{todayLessons.length ? `次回は ${formatDateTime(todayLessons[0].nextLesson)} です` : '本日の予定はありません'}</p></div>
