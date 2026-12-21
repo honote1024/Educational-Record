@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個別指導 記録ダッシュボード</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: "Inter", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .fade-in {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">個別指導 記録ボード</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block">生徒管理・学習進捗・GitHub自動連携</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-sync-now" type="button" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">GitHub同期</span>
+        </button>
+        <button id="btn-open-github" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          <span id="github-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <i data-lucide="github" class="w-3.5 h-3.5"></i>
+          <span id="github-status-label" class="hidden sm:inline">GitHub未連携</span>
+        </button>
+        <button id="btn-open-json" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition" title="JSON書き出し・読み込み">
+          <i data-lucide="file-json" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">JSON保存</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Student Strip -->
+  <div class="lg:hidden bg-white border-b border-slate-200 px-3 py-2.5">
+    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar" id="mobile-student-pills"></div>
+  </div>
+
+  <!-- Main Layout -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Desktop Sidebar: Student List -->
+    <aside class="hidden lg:flex lg:col-span-4 xl:col-span-3 flex-col gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3 sticky top-20 max-h-[calc(100vh-6.5rem)]">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+            担当生徒 (<span id="sidebar-student-count">0</span>)
+          </h2>
+          <button id="btn-add-student-desktop" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            追加
+          </button>
+        </div>
+
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="student-search-input" type="text" placeholder="生徒名・科目で検索..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+
+        <button id="btn-select-all-students" type="button" class="w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between text-xs font-semibold">
+          <span class="flex items-center gap-2">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            全生徒の最新状況
+          </span>
+          <span id="all-records-badge" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600">0件</span>
+        </button>
+
+        <div id="desktop-student-list" class="flex-1 overflow-y-auto space-y-2 pr-0.5"></div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="lg:col-span-8 xl:col-span-9 flex flex-col gap-5 min-w-0">
+      <!-- Overview Mode (All Students) -->
+      <section id="view-all-overview" class="hidden space-y-4 fade-in">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">全生徒の進捗・予定サマリー</h2>
+              <p class="text-xs text-slate-500 mt-0.5">生徒をタップすると、今日の指導記録フォームが開きます</p>
+            </div>
+            <button id="btn-add-student-overview" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              生徒を追加
+            </button>
+          </div>
+          <div id="overview-student-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+              最近の指導記録（全生徒）
+            </h3>
+            <input id="overview-record-search" type="text" placeholder="単元・宿題・生徒名で絞り込み..." class="w-full sm:w-60 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div id="overview-recent-records" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- Single Student Workspace -->
+      <section id="view-student-detail" class="hidden space-y-5 fade-in">
+        <!-- Student Profile & Countdown Header -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="detail-avatar" class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 font-bold text-lg flex items-center justify-center shrink-0"></div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 id="detail-student-name" class="text-lg font-bold text-slate-900 truncate"></h2>
+                  <span id="detail-student-grade" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700"></span>
+                  <span id="detail-student-subject" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700"></span>
+                </div>
+                <p id="detail-student-note" class="text-xs text-slate-500 mt-1"></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btn-edit-student" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                編集
+              </button>
+              <button id="btn-delete-student" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                削除
+              </button>
+            </div>
+          </div>
+
+          <!-- Key Schedule & Last Study Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+              <div class="text-[11px] text-slate-500 flex items-center gap-1">
+                <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-indigo-500"></i>
+                次回の登校日
+              </div>
+              <div id="stat-next-attendance" class="text-sm font-bold text-slate-900 mt-1">未設定</div>
+              <div id="stat-next-attendance-diff" class="text-[11px] text-indigo-600 font-medium mt-0.5"></div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+              <div class="text-[11px] text-slate-500 flex items-center gap-1">
+                <i data-lucide="flag" class="w-3.5 h-3.5 text-amber-500"></i>
+                次のテストの日
+              </div>
+              <div id="stat-next-test" class="text-sm font-bold text-slate-900 mt-1">未設定</div>
+              <div id="stat-next-test-diff" class="text-[11px] text-amber-600 font-medium mt-0.5"></div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 col-span-2">
+              <div class="text-[11px] text-slate-500 flex items-center gap-1">
+                <i data-lucide="bookmark-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                前回の進捗・宿題
+              </div>
+              <div id="stat-last-unit" class="text-xs font-semibold text-slate-800 mt-1 truncate">まだ記録がありません</div>
+              <div id="stat-last-homework" class="text-[11px] text-slate-500 mt-0.5 truncate"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Tabs (Form vs History) -->
+        <div class="flex sm:hidden bg-slate-200/70 p-1 rounded-xl gap-1">
+          <button id="tab-mobile-form" type="button" class="flex-1 py-2 text-xs font-bold rounded-lg transition">今日の記録を入力</button>
+          <button id="tab-mobile-history" type="button" class="flex-1 py-2 text-xs font-bold rounded-lg transition">過去の履歴 (<span id="mobile-history-count">0</span>)</button>
+        </div>
+
+        <!-- Record Entry Form -->
+        <div id="panel-record-form" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 id="form-heading" class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="file-plus-2" class="w-4 h-4 text-indigo-600"></i>
+              今日の指導記録を入力
+            </h3>
+            <button id="btn-cancel-edit-record" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-slate-100">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="record-form" class="space-y-4">
+            <input type="hidden" id="input-record-id" value="" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="input-date" class="block text-xs font-semibold text-slate-700 mb-1">指導日</label>
+                <input id="input-date" type="date" required class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              </div>
+              <div>
+                <label for="input-subject" class="block text-xs font-semibold text-slate-700 mb-1">科目</label>
+                <input id="input-subject" type="text" required placeholder="例：数学II、英語" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="input-unit" class="block text-xs font-semibold text-slate-700 mb-1">今日やった単元・進捗</label>
+              <input id="input-unit" type="text" required placeholder="例：図形と方程式の直線の方程式まで" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-slate-700 mb-1.5">理解度</span>
+              <div class="grid grid-cols-3 gap-2" id="understanding-group">
+                <button type="button" data-level="good" class="understanding-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+                  <span>◎</span> ばっちり
+                </button>
+                <button type="button" data-level="ok" class="understanding-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+                  <span>○</span> 概ねOK
+                </button>
+                <button type="button" data-level="review" class="understanding-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+                  <span>△</span> 要復習
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="input-homework" class="block text-xs font-semibold text-slate-700 mb-1">今回出した宿題</label>
+              <textarea id="input-homework" rows="2" placeholder="例：問題集 p.42〜45 基本問題1〜6、次回小テスト範囲の見直し" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="input-next-attendance" class="block text-xs font-semibold text-slate-700 mb-1">次回の登校日（生徒予定も自動更新）</label>
+                <input id="input-next-attendance" type="date" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              </div>
+              <div>
+                <label for="input-next-test" class="block text-xs font-semibold text-slate-700 mb-1">次のテストの日（生徒予定も自動更新）</label>
+                <input id="input-next-test" type="date" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="input-memo" class="block text-xs font-semibold text-slate-700 mb-1">引き継ぎ・気づきメモ（任意）</label>
+              <textarea id="input-memo" rows="2" placeholder="例：傾きの符号ミスに注意。次回最初に2問だけ復習する。" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button id="btn-submit-record" type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.99] transition shadow-sm">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span id="btn-submit-label">この内容で記録を保存</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- History Timeline -->
+        <div id="panel-record-history" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="history" class="w-4 h-4 text-indigo-600"></i>
+              過去の指導履歴 (<span id="detail-history-count">0</span>)
+            </h3>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <select id="history-filter-level" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                <option value="all">理解度：すべて</option>
+                <option value="good">◎ ばっちり</option>
+                <option value="ok">○ 概ねOK</option>
+                <option value="review">△ 要復習</option>
+              </select>
+              <input id="history-search-input" type="text" placeholder="単元・宿題を検索..." class="flex-1 sm:w-48 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+            </div>
+          </div>
+          <div id="detail-history-list" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- Empty State when no students exist -->
+      <section id="view-empty-state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="user-plus" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-base font-bold text-slate-900">まずは担当の生徒さんを登録しましょう</h2>
+        <p class="text-xs text-slate-500 mt-1 mb-4">個人情報保護のため、イニシャルや管理名（例：S01_Aさん）での登録がおすすめです。</p>
+        <button id="btn-add-student-empty" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          最初の生徒を追加する
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add / Edit Student -->
+  <div id="modal-student" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-student-title" class="text-base font-bold text-slate-900">生徒を追加</h3>
+        <button type="button" data-close-modal="modal-student" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="student-form" class="space-y-3.5">
+        <input type="hidden" id="student-id-field" value="" />
+        <div>
+          <label for="student-name-field" class="block text-xs font-semibold text-slate-700 mb-1">呼び名・管理ID（必須）</label>
+          <input id="student-name-field" type="text" required placeholder="例：Aさん（S01）" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="student-grade-field" class="block text-xs font-semibold text-slate-700 mb-1">学年</label>
+            <input id="student-grade-field" type="text" placeholder="例：高2、中3" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="student-subject-field" class="block text-xs font-semibold text-slate-700 mb-1">主な担当科目</label>
+            <input id="student-subject-field" type="text" placeholder="例：数学II" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="student-next-attendance-field" class="block text-xs font-semibold text-slate-700 mb-1">次回の登校日</label>
+            <input id="student-next-attendance-field" type="date" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="student-next-test-field" class="block text-xs font-semibold text-slate-700 mb-1">次のテストの日</label>
+            <input id="student-next-test-field" type="date" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label for="student-note-field" class="block text-xs font-semibold text-slate-700 mb-1">目標・特徴メモ（任意）</label>
+          <textarea id="student-note-field" rows="2" placeholder="例：学年末テストで数学70点以上が目標" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-student" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 fade-in">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">削除の確認</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 mt-2 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button type="button" data-close-modal="modal-confirm" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+        <button id="btn-confirm-ok" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: GitHub API Sync Settings -->
+  <div id="modal-github" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 sm:p-6 fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="github" class="w-4 h-4"></i>
+          GitHub 自動連携設定
+        </h3>
+        <button type="button" data-close-modal="modal-github" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        Privateリポジトリを設定すると、記録の保存ボタンを押すだけで <code class="px-1 py-0.5 bg-slate-100 rounded text-slate-700">data/students.json</code> が自動更新されます。トークンはこの端末のブラウザ内にのみ保存され、コードには書き込まれません。
+      </p>
+
+      <form id="github-form" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="gh-owner" class="block text-xs font-semibold text-slate-700 mb-1">GitHubユーザー名</label>
+            <input id="gh-owner" type="text" placeholder="例：your-username" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <div>
+            <label for="gh-repo" class="block text-xs font-semibold text-slate-700 mb-1">リポジトリ名（Private推奨）</label>
+            <input id="gh-repo" type="text" placeholder="例：tutoring-records-data" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="gh-branch" class="block text-xs font-semibold text-slate-700 mb-1">ブランチ名</label>
+            <input id="gh-branch" type="text" value="main" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <div>
+            <label for="gh-path" class="block text-xs font-semibold text-slate-700 mb-1">保存先JSONパス</label>
+            <input id="gh-path" type="text" value="data/students.json" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+        </div>
+        <div>
+          <label for="gh-token" class="block text-xs font-semibold text-slate-700 mb-1">Fine-grained Personal Access Token (Contents: Read & Write)</label>
+          <input id="gh-token" type="password" autocomplete="off" placeholder="github_pat_..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+          <input id="gh-autosync" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          記録や生徒を保存したら自動でGitHubにコミットする
+        </label>
+
+        <div id="gh-test-result" class="hidden text-xs px-3 py-2 rounded-xl border"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button id="btn-gh-disconnect" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50">設定をクリア</button>
+          <div class="flex items-center gap-2">
+            <button id="btn-gh-pull" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">GitHubから読込</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">設定を保存＆同期</button>
+          </div>
+        </div>
+      </form>
+
+      <details class="mt-4 bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs text-slate-600">
+        <summary class="font-semibold text-slate-800 cursor-pointer">スマホ＆自宅PCで使うための準備メモ</summary>
+        <ol class="list-decimal list-inside space-y-1.5 mt-2 leading-relaxed">
+          <li>GitHubでデータ保存用の <strong>Privateリポジトリ</strong>（例：<code>tutoring-records-data</code>）を作成します。</li>
+          <li>GitHubの Settings → Developer settings → Personal access tokens → Fine-grained tokens で、そのリポジトリの <strong>Contents（Read and write）</strong> のみ許可したトークンを発行します。</li>
+          <li>このHTMLファイルをVS Codeで保存し、GitHub Pages（またはローカル）で開いて上の設定を入力すれば、スマホとPCで同じデータを自動同期できます。</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+
+  <!-- Modal: Local JSON Export / Import (For VS Code manual Git push) -->
+  <div id="modal-json" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="file-json" class="w-4 h-4 text-indigo-600"></i>
+          JSONファイル入出力（VS Code管理用）
+        </h3>
+        <button type="button" data-close-modal="modal-json" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        GitHub APIを使わずに、ローカルの <code class="px-1 py-0.5 bg-slate-100 rounded">data/students.json</code> として保存し、VS Codeから手動でGitプッシュしたい場合やバックアップに使えます。
+      </p>
+      <div class="space-y-3">
+        <button id="btn-export-json" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          students.json をダウンロード
+        </button>
+        <label class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          students.json を読み込む
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btn-reset-sample" type="button" class="w-full py-2 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-500 text-xs font-medium transition">
+          サンプルデータに戻す
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col items-end gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const DATA_KEY = 'tutoring_dashboard_data_v1';
+      const GH_KEY = 'tutoring_dashboard_github_v1';
+
+      const todayStr = () => {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+
+      const addDaysStr = (days) => {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+
+      const createSampleData = () => ({
+        students: [
+          {
+            id: 'stu_sample_1',
+            name: 'Aさん（サンプル）',
+            grade: '高2',
+            subject: '数学II',
+            nextAttendanceDate: addDaysStr(3),
+            nextTestDate: addDaysStr(21),
+            note: '図形と方程式の計算スピードアップが目標'
+          },
+          {
+            id: 'stu_sample_2',
+            name: 'Bさん（サンプル）',
+            grade: '中3',
+            subject: '英語',
+            nextAttendanceDate: addDaysStr(2),
+            nextTestDate: addDaysStr(14),
+            note: '関係代名詞と長文読解を重点対策中'
+          }
+        ],
+        records: [
+          {
+            id: 'rec_sample_1',
+            studentId: 'stu_sample_1',
+            date: todayStr(),
+            subject: '数学II',
+            unit: '図形と方程式：直線の方程式まで',
+            understanding: 'ok',
+            homework: '問題集 p.42〜45 基本問題1〜6（平行・垂直条件まで）',
+            nextAttendanceDate: addDaysStr(3),
+            nextTestDate: addDaysStr(21),
+            memo: '2点を通る直線の式はバッチリ。次回冒頭で垂直条件を2問復習する。'
+          },
+          {
+            id: 'rec_sample_2',
+            studentId: 'stu_sample_2',
+            date: addDaysStr(-2),
+            subject: '英語',
+            unit: '関係代名詞（主格・目的格の使い分け）',
+            understanding: 'good',
+            homework: 'ワーク p.68〜69、英単語リスト Unit 6',
+            nextAttendanceDate: addDaysStr(2),
+            nextTestDate: addDaysStr(14),
+            memo: '語順の並び替え問題がかなりスムーズになってきた。'
+          }
+        ]
+      });
+
+      const storageGet = (key) => {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      };
+
+      const storageSet = (key, val) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          // Ignore storage errors in restricted contexts
+        }
+      };
+
+      const storageRemove = (key) => {
+        try {
+          localStorage.removeItem(key);
+        } catch (e) {}
+      };
+
+      let appData = storageGet(DATA_KEY) || createSampleData();
+      let ghConfig = storageGet(GH_KEY) || {
+        owner: '',
+        repo: '',
+        branch: 'main',
+        path: 'data/students.json',
+        token: '',
+        autoSync: true,
+        lastSha: ''
+      };
+
+      let selectedStudentId = appData.students.length > 0 ? appData.students[0].id : 'all';
+      let currentUnderstanding = 'ok';
+      let mobileTab = 'form';
+      let pendingConfirmCallback = null;
+
+      // Utility: UTF-8 safe Base64
+      const toBase64 = (str) => {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        bytes.forEach((b) => { binary += String.fromCharCode(b); });
+        return btoa(binary);
+      };
+
+      const fromBase64 = (b64) => {
+        const binary = atob(b64.replace(/\s/g, ''));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      };
+
+      const escapeHtml = (str) => {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      };
+
+      const formatDateJP = (iso) => {
+        if (!iso) return '未設定';
+        const parts = iso.split('-');
+        if (parts.length !== 3) return iso;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+        return `${Number(parts[1])}/${Number(parts[2])}(${weekdays[d.getDay()]})`;
+      };
+
+      const daysFromTodayLabel = (iso) => {
+        if (!iso) return '';
+        const parts = iso.split('-');
+        if (parts.length !== 3) return '';
+        const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+        if (diff === 0) return '今日！';
+        if (diff === 1) return '明日';
+        if (diff > 1) return `あと${diff}日`;
+        return `${Math.abs(diff)}日前`;
+      };
+
+      const levelMeta = (level) => {
+        if (level === 'good') return { symbol: '◎', label: 'ばっちり', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+        if (level === 'review') return { symbol: '△', label: '要復習', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+        return { symbol: '○', label: '概ねOK', cls: 'bg-sky-50 text-sky-700 border-sky-200' };
+      };
+
+      const showToast = (message, type = 'info') => {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const styles = type === 'success'
+          ? 'bg-emerald-700 text-white'
+          : type === 'error'
+          ? 'bg-rose-700 text-white'
+          : 'bg-slate-800 text-white';
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium max-w-sm fade-in ${styles}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.remove();
+        }, 3200);
+      };
+
+      const isGitHubConfigured = () => {
+        return Boolean(ghConfig.owner && ghConfig.repo && ghConfig.token && ghConfig.path);
+      };
+
+      const saveLocal = () => {
+        storageSet(DATA_KEY, appData);
+      };
+
+      // GitHub API Pull
+      const pullFromGitHub = async (silent = false) => {
+        if (!isGitHubConfigured()) return false;
+        const url = `https://api.github.com/repos/${encodeURIComponent(ghConfig.owner)}/${encodeURIComponent(ghConfig.repo)}/contents/${ghConfig.path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ghConfig.branch || 'main')}`;
+        try {
+          const res = await fetch(url, {
+            headers: {
+              Authorization: `Bearer ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json'
+            }
+          });
+          if (res.status === 404) {
+            ghConfig.lastSha = '';
+            storageSet(GH_KEY, ghConfig);
+            if (!silent) showToast('リポジトリにファイルがまだありません。初回保存で自動作成されます。', 'info');
+            return true;
+          }
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const json = await res.json();
+          ghConfig.lastSha = json.sha || '';
+          storageSet(GH_KEY, ghConfig);
+          const decoded = fromBase64(json.content || '');
+          const parsed = JSON.parse(decoded);
+          if (parsed && Array.isArray(parsed.students) && Array.isArray(parsed.records)) {
+            appData = parsed;
+            saveLocal();
+            if (selectedStudentId !== 'all' && !appData.students.some((s) => s.id === selectedStudentId)) {
+              selectedStudentId = appData.students.length > 0 ? appData.students[0].id : 'all';
+            }
+            renderAll();
+            if (!silent) showToast('GitHubから最新データを読み込みました', 'success');
+            return true;
+          }
+          throw new Error('JSON形式が不正です');
+        } catch (err) {
+          if (!silent) showToast(`GitHub読み込み失敗: ${err.message}`, 'error');
+          return false;
+        }
+      };
+
+      // GitHub API Push
+      const pushToGitHub = async (commitMessage = 'Update tutoring records') => {
+        if (!isGitHubConfigured()) return false;
+        const pathEncoded = ghConfig.path.split('/').map(encodeURIComponent).join('/');
+        const url = `https://api.github.com/repos/${encodeURIComponent(ghConfig.owner)}/${encodeURIComponent(ghConfig.repo)}/contents/${pathEncoded}`;
+        try {
+          // Fetch latest SHA first to prevent 409 conflicts across phone/PC
+          let sha = ghConfig.lastSha || '';
+          const checkRes = await fetch(`${url}?ref=${encodeURIComponent(ghConfig.branch || 'main')}`, {
+            headers: {
+              Authorization: `Bearer ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json'
+            }
+          });
+          if (checkRes.ok) {
+            const existing = await checkRes.json();
+            sha = existing.sha || sha;
+          } else if (checkRes.status === 404) {
+            sha = '';
+          }
+
+          const body = {
+            message: commitMessage,
+            content: toBase64(JSON.stringify(appData, null, 2)),
+            branch: ghConfig.branch || 'main'
+          };
+          if (sha) body.sha = sha;
+
+          const putRes = await fetch(url, {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+          });
+
+          if (!putRes.ok) {
+            const errData = await putRes.json().catch(() => ({}));
+            throw new Error(errData.message || `HTTP ${putRes.status}`);
+          }
+          const result = await putRes.json();
+          ghConfig.lastSha = result.content && result.content.sha ? result.content.sha : '';
+          storageSet(GH_KEY, ghConfig);
+          showToast('GitHubに自動保存しました', 'success');
+          return true;
+        } catch (err) {
+          showToast(`GitHub保存エラー（ローカルには保存済み）: ${err.message}`, 'error');
+          return false;
+        }
+      };
+
+      const persistData = async (commitMsg) => {
+        saveLocal();
+        if (isGitHubConfigured() && ghConfig.autoSync) {
+          await pushToGitHub(commitMsg);
+        }
+      };
+
+      const updateGitHubBadge = () => {
+        const dot = document.getElementById('github-status-dot');
+        const label = document.getElementById('github-status-label');
+        const syncBtn = document.getElementById('btn-sync-now');
+        if (isGitHubConfigured()) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          label.textContent = `${ghConfig.repo}`;
+          syncBtn.classList.remove('hidden');
+          syncBtn.classList.add('inline-flex');
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          label.textContent = 'GitHub未連携';
+          syncBtn.classList.add('hidden');
+          syncBtn.classList.remove('inline-flex');
+        }
+      };
+
+      const getStudentRecords = (studentId) => {
+        return appData.records
+          .filter((r) => r.studentId === studentId)
+          .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
+      };
+
+      const renderUnderstandingButtons = () => {
+        document.querySelectorAll('.understanding-btn').forEach((btn) => {
+          const lv = btn.dataset.level;
+          const active = lv === currentUnderstanding;
+          if (active) {
+            if (lv === 'good') {
+              btn.className = 'understanding-btn py-2.5 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-xs';
+            } else if (lv === 'review') {
+              btn.className = 'understanding-btn py-2.5 px-2 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-800 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-xs';
+            } else {
+              btn.className = 'understanding-btn py-2.5 px-2 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-800 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-xs';
+            }
+          } else {
+            btn.className = 'understanding-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs sm:text-sm font-medium transition flex items-center justify-center gap-1.5';
+          }
+        });
+      };
+
+      const renderStudentLists = () => {
+        const query = (document.getElementById('student-search-input').value || '').trim().toLowerCase();
+        const filtered = appData.students.filter((s) => {
+          if (!query) return true;
+          return (s.name || '').toLowerCase().includes(query) ||
+                 (s.subject || '').toLowerCase().includes(query) ||
+                 (s.grade || '').toLowerCase().includes(query);
+        });
+
+        document.getElementById('sidebar-student-count').textContent = String(appData.students.length);
+        document.getElementById('all-records-badge').textContent = `${appData.records.length}件`;
+
+        const allBtn = document.getElementById('btn-select-all-students');
+        if (selectedStudentId === 'all') {
+          allBtn.className = 'w-full text-left px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 transition flex items-center justify-between text-xs font-bold';
+        } else {
+          allBtn.className = 'w-full text-left px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition flex items-center justify-between text-xs font-semibold';
+        }
+
+        // Desktop sidebar
+        const desktopList = document.getElementById('desktop-student-list');
+        if (filtered.length === 0) {
+          desktopList.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">該当する生徒がいません</p>`;
+        } else {
+          desktopList.innerHTML = filtered.map((s) => {
+            const active = s.id === selectedStudentId;
+            const recs = getStudentRecords(s.id);
+            const nextDiff = daysFromTodayLabel(s.nextAttendanceDate);
+            return `
+              <button type="button" data-select-student="${escapeHtml(s.id)}" class="w-full text-left p-3 rounded-xl border transition ${active ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500/30' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(s.name)}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${escapeHtml(s.grade || '-')}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-500">
+                  <span class="truncate">${escapeHtml(s.subject || '科目未設定')}</span>
+                  <span class="shrink-0">${recs.length}件</span>
+                </div>
+                ${s.nextAttendanceDate ? `<div class="mt-1.5 text-[11px] font-medium text-indigo-600">次回: ${formatDateJP(s.nextAttendanceDate)} ${nextDiff ? `(${nextDiff})` : ''}</div>` : ''}
+              </button>
+            `;
+          }).join('');
+        }
+
+        // Mobile horizontal pills
+        const mobilePills = document.getElementById('mobile-student-pills');
+        const pillsHtml = [
+          `<button type="button" data-select-student="all" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition ${selectedStudentId === 'all' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-100 text-slate-700 border-slate-200'}">全生徒</button>`,
+          ...appData.students.map((s) => {
+            const active = s.id === selectedStudentId;
+            return `<button type="button" data-select-student="${escapeHtml(s.id)}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200'}">${escapeHtml(s.name)}</button>`;
+          }),
+          `<button type="button" id="btn-add-student-mobile" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border border-dashed border-indigo-400 text-indigo-700 bg-indigo-50/50">＋ 生徒追加</button>`
+        ].join('');
+        mobilePills.innerHTML = pillsHtml;
+      };
+
+      const renderOverview = () => {
+        const cardsEl = document.getElementById('overview-student-cards');
+        if (appData.students.length === 0) {
+          cardsEl.innerHTML = `<p class="text-xs text-slate-400 col-span-full py-4 text-center">まだ生徒が登録されていません</p>`;
+        } else {
+          cardsEl.innerHTML = appData.students.map((s) => {
+            const recs = getStudentRecords(s.id);
+            const last = recs[0];
+            const attDiff = daysFromTodayLabel(s.nextAttendanceDate);
+            const testDiff = daysFromTodayLabel(s.nextTestDate);
+            return `
+              <button type="button" data-select-student="${escapeHtml(s.id)}" class="text-left p-4 rounded-xl border border-slate-200 hover:border-indigo-400 hover:shadow-xs bg-slate-50/50 hover:bg-white transition flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(s.name)}</div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${s.grade ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${escapeHtml(s.grade)}</span>` : ''}
+                    ${s.subject ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">${escapeHtml(s.subject)}</span>` : ''}
+                  </div>
+                </div>
+                <div class="text-xs text-slate-700 bg-white rounded-lg p-2.5 border border-slate-200/70">
+                  <div class="text-[11px] text-slate-400 mb-0.5">前回の進捗 ${last ? `(${formatDateJP(last.date)})` : ''}</div>
+                  <div class="font-semibold truncate">${last ? escapeHtml(last.unit) : 'まだ記録がありません'}</div>
+                  ${last && last.homework ? `<div class="text-[11px] text-slate-500 mt-1 truncate">宿題: ${escapeHtml(last.homework)}</div>` : ''}
+                </div>
+                <div class="flex items-center justify-between text-[11px] pt-0.5">
+                  <span class="text-indigo-700 font-medium">次回登校: ${formatDateJP(s.nextAttendanceDate)} ${attDiff ? `(${attDiff})` : ''}</span>
+                  <span class="text-amber-700 font-medium">テスト: ${formatDateJP(s.nextTestDate)} ${testDiff ? `(${testDiff})` : ''}</span>
+                </div>
+              </button>
+            `;
+          }).join('');
+        }
+
+        const q = (document.getElementById('overview-record-search').value || '').trim().toLowerCase();
+        const studentMap = new Map(appData.students.map((s) => [s.id, s]));
+        const sortedAll = [...appData.records]
+          .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''))
+          .filter((r) => {
+            if (!q) return true;
+            const st = studentMap.get(r.studentId);
+            const hay = `${st ? st.name : ''} ${r.subject} ${r.unit} ${r.homework} ${r.memo}`.toLowerCase();
+            return hay.includes(q);
+          })
+          .slice(0, 20);
+
+        const recEl = document.getElementById('overview-recent-records');
+        if (sortedAll.length === 0) {
+          recEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">該当する指導記録がありません</p>`;
+        } else {
+          recEl.innerHTML = sortedAll.map((r) => {
+            const st = studentMap.get(r.studentId);
+            const lm = levelMeta(r.understanding);
+            return `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 flex flex-col gap-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-800">${formatDateJP(r.date)}</span>
+                    <button type="button" data-select-student="${escapeHtml(r.studentId)}" class="text-xs font-bold text-indigo-700 hover:underline">${escapeHtml(st ? st.name : '削除済み生徒')}</button>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${escapeHtml(r.subject)}</span>
+                  </div>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${lm.cls}">${lm.symbol} ${lm.label}</span>
+                </div>
+                <div class="text-sm font-semibold text-slate-900">${escapeHtml(r.unit)}</div>
+                ${r.homework ? `<div class="text-xs text-slate-600"><span class="font-semibold text-slate-700">宿題:</span> ${escapeHtml(r.homework)}</div>` : ''}
+                ${r.memo ? `<div class="text-xs text-slate-500">${escapeHtml(r.memo)}</div>` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+      };
+
+      const renderStudentDetail = () => {
+        const student = appData.students.find((s) => s.id === selectedStudentId);
+        if (!student) return;
+
+        const recs = getStudentRecords(student.id);
+        const last = recs[0];
+
+        document.getElementById('detail-avatar').textContent = (student.name || '?').slice(0, 1);
+        document.getElementById('detail-student-name').textContent = student.name;
+        document.getElementById('detail-student-grade').textContent = student.grade || '学年未設定';
+        document.getElementById('detail-student-subject').textContent = student.subject || '科目未設定';
+        document.getElementById('detail-student-note').textContent = student.note || 'メモなし';
+
+        document.getElementById('stat-next-attendance').textContent = formatDateJP(student.nextAttendanceDate);
+        document.getElementById('stat-next-attendance-diff').textContent = daysFromTodayLabel(student.nextAttendanceDate);
+        document.getElementById('stat-next-test').textContent = formatDateJP(student.nextTestDate);
+        document.getElementById('stat-next-test-diff').textContent = daysFromTodayLabel(student.nextTestDate);
+
+        if (last) {
+          document.getElementById('stat-last-unit').textContent = `${formatDateJP(last.date)}：${last.unit}`;
+          document.getElementById('stat-last-homework').textContent = last.homework ? `宿題: ${last.homework}` : '宿題なし';
+        } else {
+          document.getElementById('stat-last-unit').textContent = 'まだ記録がありません';
+          document.getElementById('stat-last-homework').textContent = '下のフォームから最初の記録を入力できます';
+        }
+
+        // Pre-fill form defaults if not editing an existing record
+        if (!document.getElementById('input-record-id').value) {
+          document.getElementById('input-date').value = todayStr();
+          document.getElementById('input-subject').value = student.subject || '';
+          document.getElementById('input-next-attendance').value = student.nextAttendanceDate || '';
+          document.getElementById('input-next-test').value = student.nextTestDate || '';
+        }
+
+        // Mobile tabs state
+        const tabForm = document.getElementById('tab-mobile-form');
+        const tabHist = document.getElementById('tab-mobile-history');
+        const panelForm = document.getElementById('panel-record-form');
+        const panelHist = document.getElementById('panel-record-history');
+        document.getElementById('mobile-history-count').textContent = String(recs.length);
+
+        if (mobileTab === 'form') {
+          tabForm.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-xs transition';
+          tabHist.className = 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-600 transition';
+          panelForm.classList.remove('hidden');
+          panelHist.classList.add('hidden', 'sm:block');
+        } else {
+          tabForm.className = 'flex-1 py-2 text-xs font-semibold rounded-lg text-slate-600 transition';
+          tabHist.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-xs transition';
+          panelForm.classList.add('hidden', 'sm:block');
+          panelHist.classList.remove('hidden');
+        }
+
+        // History list with filters
+        const lvFilter = document.getElementById('history-filter-level').value;
+        const q = (document.getElementById('history-search-input').value || '').trim().toLowerCase();
+        const filteredRecs = recs.filter((r) => {
+          if (lvFilter !== 'all' && r.understanding !== lvFilter) return false;
+          if (!q) return true;
+          return `${r.subject} ${r.unit} ${r.homework} ${r.memo}`.toLowerCase().includes(q);
+        });
+
+        document.getElementById('detail-history-count').textContent = String(filteredRecs.length);
+        const listEl = document.getElementById('detail-history-list');
+        if (filteredRecs.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">表示できる指導記録がありません</p>`;
+        } else {
+          listEl.innerHTML = filteredRecs.map((r) => {
+            const lm = levelMeta(r.understanding);
+            return `
+              <article class="p-4 rounded-xl border border-slate-200 bg-slate-50/40 hover:bg-white transition space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200">${formatDateJP(r.date)}</span>
+                    <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">${escapeHtml(r.subject)}</span>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg border ${lm.cls}">${lm.symbol} ${lm.label}</span>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-edit-record="${escapeHtml(r.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition" title="編集">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" data-delete-record="${escapeHtml(r.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="削除">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="text-sm font-bold text-slate-900">${escapeHtml(r.unit)}</div>
+                ${r.homework ? `<div class="text-xs text-slate-700 bg-white rounded-lg px-3 py-2 border border-slate-200/70"><span class="font-bold text-indigo-700 mr-1.5">宿題</span>${escapeHtml(r.homework)}</div>` : ''}
+                ${r.memo ? `<div class="text-xs text-slate-600 leading-relaxed">${escapeHtml(r.memo)}</div>` : ''}
+                ${(r.nextAttendanceDate || r.nextTestDate) ? `
+                  <div class="flex flex-wrap gap-3 text-[11px] text-slate-500 pt-1">
+                    ${r.nextAttendanceDate ? `<span>記録時の次回登校: ${formatDateJP(r.nextAttendanceDate)}</span>` : ''}
+                    ${r.nextTestDate ? `<span>記録時の次テスト: ${formatDateJP(r.nextTestDate)}</span>` : ''}
+                  </div>
+                ` : ''}
+              </article>
+            `;
+          }).join('');
+        }
+      };
+
+      const renderAll = () => {
+        updateGitHubBadge();
+        renderStudentLists();
+        renderUnderstandingButtons();
+
+        const viewEmpty = document.getElementById('view-empty-state');
+        const viewOverview = document.getElementById('view-all-overview');
+        const viewDetail = document.getElementById('view-student-detail');
+
+        if (appData.students.length === 0) {
+          viewEmpty.classList.remove('hidden');
+          viewOverview.classList.add('hidden');
+          viewDetail.classList.add('hidden');
+        } else if (selectedStudentId === 'all') {
+          viewEmpty.classList.add('hidden');
+          viewOverview.classList.remove('hidden');
+          viewDetail.classList.add('hidden');
+          renderOverview();
+        } else {
+          viewEmpty.classList.add('hidden');
+          viewOverview.classList.add('hidden');
+          viewDetail.classList.remove('hidden');
+          renderStudentDetail();
+        }
+
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      };
+
+      const resetRecordForm = () => {
+        document.getElementById('input-record-id').value = '';
+        document.getElementById('input-unit').value = '';
+        document.getElementById('input-homework').value = '';
+        document.getElementById('input-memo').value = '';
+        currentUnderstanding = 'ok';
+        document.getElementById('form-heading').innerHTML = '<i data-lucide="file-plus-2" class="w-4 h-4 text-indigo-600"></i> 今日の指導記録を入力';
+        document.getElementById('btn-submit-label').textContent = 'この内容で記録を保存';
+        document.getElementById('btn-cancel-edit-record').classList.add('hidden');
+        const student = appData.students.find((s) => s.id === selectedStudentId);
+        if (student) {
+          document.getElementById('input-date').value = todayStr();
+          document.getElementById('input-subject').value = student.subject || '';
+          document.getElementById('input-next-attendance').value = student.nextAttendanceDate || '';
+          document.getElementById('input-next-test').value = student.nextTestDate || '';
+        }
+        renderUnderstandingButtons();
+        if (window.lucide) window.lucide.createIcons();
+      };
+
+      const openModal = (id) => {
+        document.getElementById(id).classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+      };
+
+      const closeModal = (id) => {
+        document.getElementById(id).classList.add('hidden');
+      };
+
+      const openStudentModal = (student = null) => {
+        document.getElementById('modal-student-title').textContent = student ? '生徒情報を編集' : '新しい生徒を追加';
+        document.getElementById('student-id-field').value = student ? student.id : '';
+        document.getElementById('student-name-field').value = student ? student.name : '';
+        document.getElementById('student-grade-field').value = student ? (student.grade || '') : '';
+        document.getElementById('student-subject-field').value = student ? (student.subject || '') : '';
+        document.getElementById('student-next-attendance-field').value = student ? (student.nextAttendanceDate || '') : '';
+        document.getElementById('student-next-test-field').value = student ? (student.nextTestDate || '') : '';
+        document.getElementById('student-note-field').value = student ? (student.note || '') : '';
+        openModal('modal-student');
+      };
+
+      const openConfirm = (title, message, onConfirm) => {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        pendingConfirmCallback = onConfirm;
+        openModal('modal-confirm');
+      };
+
+      // Event Listeners
+      document.addEventListener('click', (e) => {
+        const closeBtn = e.target.closest('[data-close-modal]');
+        if (closeBtn) {
+          closeModal(closeBtn.dataset.closeModal);
+          return;
+        }
+
+        const selectBtn = e.target.closest('[data-select-student]');
+        if (selectBtn) {
+          selectedStudentId = selectBtn.dataset.selectStudent;
+          mobileTab = 'form';
+          resetRecordForm();
+          renderAll();
+          return;
+        }
+
+        if (e.target.closest('#btn-add-student-mobile')) {
+          openStudentModal(null);
+          return;
+        }
+
+        const editRecBtn = e.target.closest('[data-edit-record]');
+        if (editRecBtn) {
+          const rec = appData.records.find((r) => r.id === editRecBtn.dataset.editRecord);
+          if (!rec) return;
+          document.getElementById('input-record-id').value = rec.id;
+          document.getElementById('input-date').value = rec.date || todayStr();
+          document.getElementById('input-subject').value = rec.subject || '';
+          document.getElementById('input-unit').value = rec.unit || '';
+          document.getElementById('input-homework').value = rec.homework || '';
+          document.getElementById('input-next-attendance').value = rec.nextAttendanceDate || '';
+          document.getElementById('input-next-test').value = rec.nextTestDate || '';
+          document.getElementById('input-memo').value = rec.memo || '';
+          currentUnderstanding = rec.understanding || 'ok';
+          document.getElementById('form-heading').innerHTML = '<i data-lucide="pencil" class="w-4 h-4 text-amber-600"></i> 指導記録を編集中';
+          document.getElementById('btn-submit-label').textContent = '変更内容を上書き保存';
+          document.getElementById('btn-cancel-edit-record').classList.remove('hidden');
+          mobileTab = 'form';
+          renderAll();
+          document.getElementById('panel-record-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+
+        const delRecBtn = e.target.closest('[data-delete-record]');
+        if (delRecBtn) {
+          const recId = delRecBtn.dataset.deleteRecord;
+          openConfirm('この指導記録を削除しますか？', '削除すると元に戻せません。', async () => {
+            appData.records = appData.records.filter((r) => r.id !== recId);
+            await persistData('Delete tutoring record');
+            renderAll();
+            showToast('指導記録を削除しました', 'info');
+          });
+          return;
+        }
+
+        const lvBtn = e.target.closest('.understanding-btn');
+        if (lvBtn) {
+          currentUnderstanding = lvBtn.dataset.level;
+          renderUnderstandingButtons();
+          return;
+        }
+      });
+
+      document.getElementById('btn-add-student-desktop').addEventListener('click', () => openStudentModal(null));
+      document.getElementById('btn-add-student-overview').addEventListener('click', () => openStudentModal(null));
+      document.getElementById('btn-add-student-empty').addEventListener('click', () => openStudentModal(null));
+      document.getElementById('btn-select-all-students').addEventListener('click', () => {
+        selectedStudentId = 'all';
+        renderAll();
+      });
+
+      document.getElementById('btn-edit-student').addEventListener('click', () => {
+        const student = appData.students.find((s) => s.id === selectedStudentId);
+        if (student) openStudentModal(student);
+      });
+
+      document.getElementById('btn-delete-student').addEventListener('click', () => {
+        const student = appData.students.find((s) => s.id === selectedStudentId);
+        if (!student) return;
+        const count = getStudentRecords(student.id).length;
+        openConfirm(
+          `「${student.name}」を削除しますか？`,
+          `この生徒に紐づく指導記録（${count}件）も一緒に削除されます。`,
+          async () => {
+            appData.students = appData.students.filter((s) => s.id !== student.id);
+            appData.records = appData.records.filter((r) => r.studentId !== student.id);
+            selectedStudentId = appData.students.length > 0 ? appData.students[0].id : 'all';
+            await persistData(`Remove student ${student.name}`);
+            renderAll();
+            showToast(`「${student.name}」を削除しました`, 'info');
+          }
+        );
+      });
+
+      document.getElementById('btn-confirm-ok').addEventListener('click', async () => {
+        closeModal('modal-confirm');
+        if (pendingConfirmCallback) {
+          const cb = pendingConfirmCallback;
+          pendingConfirmCallback = null;
+          await cb();
+        }
+      });
+
+      document.getElementById('student-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('student-id-field').value;
+        const name = document.getElementById('student-name-field').value.trim();
+        if (!name) return;
+
+        const payload = {
+          id: id || `stu_${Date.now()}`,
+          name,
+          grade: document.getElementById('student-grade-field').value.trim(),
+          subject: document.getElementById('student-subject-field').value.trim(),
+          nextAttendanceDate: document.getElementById('student-next-attendance-field').value,
+          nextTestDate: document.getElementById('student-next-test-field').value,
+          note: document.getElementById('student-note-field').value.trim()
+        };
+
+        if (id) {
+          appData.students = appData.students.map((s) => (s.id === id ? payload : s));
+          showToast(`「${name}」の情報を更新しました`, 'success');
+        } else {
+          appData.students.push(payload);
+          selectedStudentId = payload.id;
+          showToast(`「${name}」を追加しました`, 'success');
+        }
+
+        closeModal('modal-student');
+        resetRecordForm();
+        await persistData(id ? `Update student ${name}` : `Add student ${name}`);
+        renderAll();
+      });
+
+      document.getElementById('record-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const student = appData.students.find((s) => s.id === selectedStudentId);
+        if (!student) return;
+
+        const editId = document.getElementById('input-record-id').value;
+        const date = document.getElementById('input-date').value || todayStr();
+        const subject = document.getElementById('input-subject').value.trim() || student.subject || 'その他';
+        const unit = document.getElementById('input-unit').value.trim();
+        const homework = document.getElementById('input-homework').value.trim();
+        const nextAttendanceDate = document.getElementById('input-next-attendance').value;
+        const nextTestDate = document.getElementById('input-next-test').value;
+        const memo = document.getElementById('input-memo').value.trim();
+
+        if (!unit) return;
+
+        const recObj = {
+          id: editId || `rec_${Date.now()}`,
+          studentId: student.id,
+          date,
+          subject,
+          unit,
+          understanding: currentUnderstanding,
+          homework,
+          nextAttendanceDate,
+          nextTestDate,
+          memo
+        };
+
+        if (editId) {
+          appData.records = appData.records.map((r) => (r.id === editId ? recObj : r));
+        } else {
+          appData.records.unshift(recObj);
+        }
+
+        // Sync student's next dates if entered
+        if (nextAttendanceDate) student.nextAttendanceDate = nextAttendanceDate;
+        if (nextTestDate) student.nextTestDate = nextTestDate;
+
+        resetRecordForm();
+        await persistData(`Record ${student.name} (${date})`);
+        renderAll();
+        if (!isGitHubConfigured() || !ghConfig.autoSync) {
+          showToast(editId ? '指導記録を更新しました' : '指導記録を保存しました', 'success');
+        }
+      });
+
+      document.getElementById('btn-cancel-edit-record').addEventListener('click', () => {
+        resetRecordForm();
+      });
+
+      document.getElementById('tab-mobile-form').addEventListener('click', () => {
+        mobileTab = 'form';
+        renderStudentDetail();
+      });
+
+      document.getElementById('tab-mobile-history').addEventListener('click', () => {
+        mobileTab = 'history';
+        renderStudentDetail();
+      });
+
+      document.getElementById('student-search-input').addEventListener('input', renderStudentLists);
+      document.getElementById('overview-record-search').addEventListener('input', renderOverview);
+      document.getElementById('history-search-input').addEventListener('input', renderStudentDetail);
+      document.getElementById('history-filter-level').addEventListener('change', renderStudentDetail);
+
+      // GitHub Modal
+      document.getElementById('btn-open-github').addEventListener('click', () => {
+        document.getElementById('gh-owner').value = ghConfig.owner || '';
+        document.getElementById('gh-repo').value = ghConfig.repo || '';
+        document.getElementById('gh-branch').value = ghConfig.branch || 'main';
+        document.getElementById('gh-path').value = ghConfig.path || 'data/students.json';
+        document.getElementById('gh-token').value = ghConfig.token || '';
+        document.getElementById('gh-autosync').checked = ghConfig.autoSync !== false;
+        document.getElementById('gh-test-result').classList.add('hidden');
+        openModal('modal-github');
+      });
+
+      document.getElementById('github-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        ghConfig = {
+          owner: document.getElementById('gh-owner').value.trim(),
+          repo: document.getElementById('gh-repo').value.trim(),
+          branch: document.getElementById('gh-branch').value.trim() || 'main',
+          path: document.getElementById('gh-path').value.trim() || 'data/students.json',
+          token: document.getElementById('gh-token').value.trim(),
+          autoSync: document.getElementById('gh-autosync').checked,
+          lastSha: ghConfig.lastSha || ''
+        };
+        storageSet(GH_KEY, ghConfig);
+        updateGitHubBadge();
+        if (isGitHubConfigured()) {
+          const ok = await pushToGitHub('Sync tutoring records');
+          const resBox = document.getElementById('gh-test-result');
+          resBox.classList.remove('hidden');
+          if (ok) {
+            resBox.className = 'text-xs px-3 py-2 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800';
+            resBox.textContent = '接続・保存に成功しました！';
+            setTimeout(() => closeModal('modal-github'), 800);
+          } else {
+            resBox.className = 'text-xs px-3 py-2 rounded-xl border bg-rose-50 border-rose-200 text-rose-800';
+            resBox.textContent = '保存に失敗しました。リポジトリ名・ブランチ・トークン権限（Contents: Read & Write）を確認してください。';
+          }
+        } else {
+          closeModal('modal-github');
+        }
+      });
+
+      document.getElementById('btn-gh-pull').addEventListener('click', async () => {
+        ghConfig.owner = document.getElementById('gh-owner').value.trim();
+        ghConfig.repo = document.getElementById('gh-repo').value.trim();
+        ghConfig.branch = document.getElementById('gh-branch').value.trim() || 'main';
+        ghConfig.path = document.getElementById('gh-path').value.trim() || 'data/students.json';
+        ghConfig.token = document.getElementById('gh-token').value.trim();
+        ghConfig.autoSync = document.getElementById('gh-autosync').checked;
+        storageSet(GH_KEY, ghConfig);
+        updateGitHubBadge();
+        const ok = await pullFromGitHub(false);
+        if (ok) closeModal('modal-github');
+      });
+
+      document.getElementById('btn-gh-disconnect').addEventListener('click', () => {
+        ghConfig = { owner: '', repo: '', branch: 'main', path: 'data/students.json', token: '', autoSync: true, lastSha: '' };
+        storageRemove(GH_KEY);
+        updateGitHubBadge();
+        closeModal('modal-github');
+        showToast('GitHub連携設定をクリアしました', 'info');
+      });
+
+      document.getElementById('btn-sync-now').addEventListener('click', async () => {
+        const pulled = await pullFromGitHub(false);
+        if (!pulled) return;
+      });
+
+      // Local JSON Export / Import
+      document.getElementById('btn-open-json').addEventListener('click', () => openModal('modal-json'));
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'students.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('students.json をダウンロードしました', 'success');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.records)) {
+              throw new Error('students / records が見つかりません');
+            }
+            appData = parsed;
+            selectedStudentId = appData.students.length > 0 ? appData.students[0].id : 'all';
+            await persistData('Import tutoring records JSON');
+            closeModal('modal-json');
+            renderAll();
+            showToast('JSONデータを読み込みました', 'success');
+          } catch (err) {
+            showToast(`読み込み失敗: ${err.message}`, 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-reset-sample').addEventListener('click', () => {
+        appData = createSampleData();
+        selectedStudentId = appData.students[0].id;
+        saveLocal();
+        closeModal('modal-json');
+        resetRecordForm();
+        renderAll();
+        showToast('サンプルデータに戻しました', 'info');
+      });
+
+      // Init
+      renderAll();
+      if (isGitHubConfigured()) {
+        pullFromGitHub(true);
+      }
+    })();
+  </script>
+</body>
+</html>
