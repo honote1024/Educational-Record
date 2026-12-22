@@ -1,0 +1,19 @@
+{
+  "name": "マナビノート",
+  "short_name": "マナビノート",
+  "description": "端末内だけに暗号化保存する個別指導記録",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f1e9",
+  "theme_color": "#163f35",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
