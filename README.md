@@ -84,14 +84,13 @@ npm run dev
 
 ## GitHubで管理する
 
-このフォルダーはGitリポジトリとして作成済みです。GitHubに `Educational-Record` という空のリポジトリを作り、次のようにリモートを追加すればバックアップと変更履歴の共有ができます。
+このフォルダーはGitHubの [honote1024/Educational-Record](https://github.com/honote1024/Educational-Record) と接続済みです。旧版の履歴も消さずにマージし、現在のReact＋D1版を `main` にpushしています。
 
 ```bash
 cd /Users/s-nakayama/Desktop/workspace/個別指導記録アプリ
-git remote add github https://github.com/あなたのユーザー名/Educational-Record.git
-git push -u github main
+git push github main
 ```
 
-すでに `origin` は公開版サイトのソース管理に使われているため、GitHub側は `github` という別名で追加する構成にしています。
+既存の `origin` は公開版Siteのソース管理に使い、GitHub側は `github` という別リモートで管理します。
 
 GitHubにはソースコードとD1のテーブル定義だけをpushします。実際の生徒データやローカルD1のファイルはGitに含まれません。
